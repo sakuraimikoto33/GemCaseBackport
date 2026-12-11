@@ -1,0 +1,26 @@
+{
+  "type": "apotheosis:keep_nbt_enchanting",
+  "conditions": [
+    {
+      "type": "apotheosis:module",
+      "module": "enchantment"
+    }
+  ],
+  "input": {
+    "item": "gemcasebackport:gem_case"
+  },
+  "requirements": {
+    "eterna": 100,
+    "quanta": 100,
+    "arcana": 45
+  },
+  "max_requirements": {
+    "eterna": 100,
+    "quanta": 100,
+    "arcana": 50
+  },
+  "result": {
+    "item": "gemcasebackport:ender_gem_case",
+    "count": 1
+  }
+}

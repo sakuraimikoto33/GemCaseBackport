@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["GGG", "BCB", "BEB"],
+  "key": {
+    "G": { "tag": "forge:glass" },
+    "B": { "item": "minecraft:basalt" },
+    "C": { "item": "apotheosis:gem_cutting_table" },
+    "E": { "item": "minecraft:ender_chest" }
+  },
+  "result": { "item": "gemcasebackport:gem_case" }
+}

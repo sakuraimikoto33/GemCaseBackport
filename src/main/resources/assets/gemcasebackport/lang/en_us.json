@@ -1,0 +1,12 @@
+{
+  "itemGroup.gemcasebackport.gem_case": "Gem Case Backport",
+  "block.gemcasebackport.gem_case": "Gem Case",
+  "block.gemcasebackport.ender_gem_case": "Gem Case of House Fabergé",
+  "tooltip.gemcasebackport.capacity": "Capacity: %s gems",
+  "tooltip.gemcasebackport.unique_gems": "Contains %s different gems",
+  "tooltip.gemcasebackport.none_owned": "None owned",
+  "button.gemcasebackport.upgrade_cost": "Cost: %s %s and %s %s",
+  "button.gemcasebackport.upgrade_no_materials": "Insufficient materials",
+  "button.gemcasebackport.upgrade_no_gems": "Insufficient gems",
+  "button.gemcasebackport.upgrade_all": "Shift: Upgrade as many as possible"
+}

@@ -1,0 +1,12 @@
+{
+  "itemGroup.gemcasebackport.gem_case": "ジェムケース",
+  "block.gemcasebackport.gem_case": "ジェムケース",
+  "block.gemcasebackport.ender_gem_case": "ファベルジェ家のジェムケース",
+  "tooltip.gemcasebackport.capacity": "容量: ジェム%s個",
+  "tooltip.gemcasebackport.unique_gems": "%s種類のジェムを収納",
+  "tooltip.gemcasebackport.none_owned": "未所持",
+  "button.gemcasebackport.upgrade_cost": "コスト: %s個の%s と %s個の%s",
+  "button.gemcasebackport.upgrade_no_materials": "素材が不足しています",
+  "button.gemcasebackport.upgrade_no_gems": "ジェムが不足しています",
+  "button.gemcasebackport.upgrade_all": "Shift: 可能な限り一括アップグレード"
+}
