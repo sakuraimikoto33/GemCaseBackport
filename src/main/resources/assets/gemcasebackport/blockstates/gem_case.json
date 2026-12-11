@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "gemcasebackport:block/gem_case"
+    },
+    "facing=east": {
+      "model": "gemcasebackport:block/gem_case",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "gemcasebackport:block/gem_case",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "gemcasebackport:block/gem_case",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "loader": "forge:composite",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "gemcasebackport:block/gem_case_side"
+  },
+  "children": {
+    "cabinet": {
+      "parent": "gemcasebackport:block/gem_case_cabinet",
+      "textures": {
+        "bottom": "gemcasebackport:block/gem_case_bottom",
+        "side": "gemcasebackport:block/gem_case_side",
+        "front": "gemcasebackport:block/gem_case_front",
+        "trim": "gemcasebackport:block/gem_case_trim",
+        "cushion": "gemcasebackport:block/gem_case_cushion",
+        "emissive": "gemcasebackport:block/gem_case_emissive",
+        "particle": "gemcasebackport:block/gem_case_side"
+      }
+    },
+    "vitrine": {
+      "parent": "gemcasebackport:block/gem_case_vitrine",
+      "textures": {
+        "glass_top": "gemcasebackport:block/gem_case_glass_top",
+        "glass_side": "gemcasebackport:block/gem_case_glass_side",
+        "particle": "gemcasebackport:block/gem_case_glass_top"
+      }
+    }
+  },
+  "item_render_order": [
+    "cabinet",
+    "vitrine"
+  ]
+}
