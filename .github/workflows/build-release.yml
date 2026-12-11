@@ -1,0 +1,232 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check mod changes
+    runs-on: ubuntu-latest
+    outputs:
+      mod_changed: ${{ steps.changes.outputs.mod_changed }}
+      version_changed: ${{ steps.changes.outputs.version_changed }}
+      current_version: ${{ steps.changes.outputs.current_version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find previous successful action
+        id: previous
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.startsWith('refs/heads/')
+              ? context.ref.slice('refs/heads/'.length)
+              : undefined;
+            const runs = await github.paginate(
+              github.rest.actions.listWorkflowRuns,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id: 'build-release.yml',
+                branch,
+                status: 'success',
+                per_page: 100,
+              },
+            );
+            const previous = runs.find((run) => String(run.id) !== String(context.runId));
+            const pushBase = context.eventName === 'push'
+              && context.payload.before
+              && !/^0+$/.test(context.payload.before)
+              ? context.payload.before
+              : '';
+
+            core.setOutput('has_previous', previous ? 'true' : 'false');
+            core.setOutput('base_sha', previous?.head_sha ?? pushBase);
+
+      - name: Detect mod and version changes
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ steps.previous.outputs.base_sha }}
+          HAS_PREVIOUS: ${{ steps.previous.outputs.has_previous }}
+        run: |
+          set -euo pipefail
+
+          current_version="$(sed -n 's/^mod_version=//p' gradle.properties | head -n 1 | tr -d '\r')"
+          if [[ -z "${current_version}" ]]; then
+            echo "mod_version was not found in gradle.properties" >&2
+            exit 1
+          fi
+
+          release_tag="v${current_version}"
+          tag_exists=false
+          if git show-ref --tags --verify --quiet "refs/tags/${release_tag}"; then
+            tag_exists=true
+          fi
+
+          mod_changed=false
+          version_changed=false
+          previous_version=""
+
+          # A first action run has no previous action to compare with, so build it.
+          # An existing tag prevents a duplicate initial release.
+          if [[ "${HAS_PREVIOUS}" != "true" ]]; then
+            mod_changed=true
+            if [[ "${tag_exists}" == "false" ]]; then
+              version_changed=true
+            fi
+          elif [[ -z "${BASE_SHA}" ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "Previous action commit is unavailable; rebuilding the mod." >&2
+            mod_changed=true
+            if [[ "${tag_exists}" == "false" ]]; then
+              version_changed=true
+            fi
+          else
+            previous_version="$(git show "${BASE_SHA}:gradle.properties" 2>/dev/null \
+              | sed -n 's/^mod_version=//p' | head -n 1 | tr -d '\r' || true)"
+
+            if [[ "${previous_version}" != "${current_version}" ]]; then
+              version_changed=true
+            fi
+
+            if ! git diff --quiet "${BASE_SHA}" HEAD -- \
+              src \
+              build.gradle \
+              gradle.properties \
+              settings.gradle \
+              gradle \
+              gradlew \
+              gradlew.bat; then
+              mod_changed=true
+            fi
+          fi
+
+          {
+            echo "mod_changed=${mod_changed}"
+            echo "version_changed=${version_changed}"
+            echo "current_version=${current_version}"
+          } >> "${GITHUB_OUTPUT}"
+
+          echo "Mod changed: ${mod_changed}"
+          echo "Version changed: ${version_changed}"
+          echo "Current version: ${current_version}"
+
+  build:
+    name: Build mod
+    needs: prepare
+    if: needs.prepare.outputs.mod_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build with Gradle
+        run: |
+          chmod +x gradlew
+          ./gradlew build --stacktrace
+
+      - name: Upload mod artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemcasebackport-${{ needs.prepare.outputs.current_version }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+  release:
+    name: Create release
+    needs:
+      - prepare
+      - build
+    if: >-
+      needs.prepare.outputs.mod_changed == 'true' &&
+      needs.prepare.outputs.version_changed == 'true' &&
+      needs.build.result == 'success' &&
+      github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download mod artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: gemcasebackport-${{ needs.prepare.outputs.current_version }}
+          path: release-assets
+
+      - name: Check release tag
+        id: tag
+        shell: bash
+        env:
+          TAG_NAME: v${{ needs.prepare.outputs.current_version }}
+        run: |
+          if git show-ref --tags --verify --quiet "refs/tags/${TAG_NAME}"; then
+            echo "exists=true" >> "${GITHUB_OUTPUT}"
+            echo "Release tag ${TAG_NAME} already exists; skipping release creation."
+          else
+            echo "exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Generate release notes
+        if: steps.tag.outputs.exists == 'false'
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.current_version }}
+        run: |
+          set -euo pipefail
+
+          previous_tag="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)"
+          commit_format="- [%h](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/%H) %s"
+
+          {
+            echo "# Gem Case Backport v${VERSION}"
+            echo
+            if [[ -n "${previous_tag}" ]]; then
+              echo "Commits since [${previous_tag}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${previous_tag}):"
+              echo
+              git log --format="${commit_format}" "${previous_tag}..HEAD"
+            else
+              echo "Commits included in this release:"
+              echo
+              git log --format="${commit_format}" HEAD
+            fi
+          } > release-notes.md
+
+      - name: Create GitHub release
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: v${{ needs.prepare.outputs.current_version }}
+          VERSION: ${{ needs.prepare.outputs.current_version }}
+        run: |
+          gh release create "${TAG_NAME}" release-assets/*.jar \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "Gem Case Backport v${VERSION}" \
+            --notes-file release-notes.md
